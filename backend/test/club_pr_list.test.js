@@ -228,3 +228,39 @@ test('the HTTP API exposes per-repository expiry and suppresses readiness at exp
     const failed = await (await fetch(url)).json();
     assert.equal(failed.partial, true); assert.equal(failed.items[0].status, 'unknown');
 });
+
+test('slow repository collection cannot give early PR observations a new TTL', async t => {
+    const startedAt = Date.parse('2026-12-07T00:00:00Z');
+    let clock = startedAt, stored;
+    const s = source();
+    const graphql = async (query, variables) => {
+        const result = await s.graphql(query, variables);
+        if (query.includes('query ClubPullRequests(')) {
+            result.repository.pullRequests = page([{ number: 1 }, { number: 2 }]);
+        } else {
+            if (variables.number === 2) clock += 301000;
+            result.repository.pullRequest.id = `PR_${variables.number}`;
+            result.repository.pullRequest.number = variables.number;
+        }
+        return result;
+    };
+    const service = createClubPRService({ loadRepositories: async () => [repo], graphql, now: () => clock,
+        cache: { get: async () => null, set: async (_key, value) => { stored = JSON.parse(value); } } });
+    const app = express(); registerClubPRRoute(app, service);
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise(resolve => server.once('listening', resolve));
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    const url = `http://127.0.0.1:${server.address().port}/api/v1/organization/pull-requests`;
+    await fetch(url); await service.waitForRefresh();
+    const result = await (await fetch(url)).json();
+    assert.equal(result.items.length, 2);
+    for (const item of result.items) {
+        assert.equal(Date.parse(item.checked_at), startedAt);
+        assert.equal(Date.parse(item.expires_at), startedAt + 300000);
+        assert.equal(item.stale, true);
+        assert.equal(item.status, 'unknown');
+    }
+    assert.equal(stored.repositories[0][1].checkedAt, startedAt);
+    const ready = await (await fetch(`${url}?status=ready`)).json();
+    assert.equal(ready.total_count, 0);
+});

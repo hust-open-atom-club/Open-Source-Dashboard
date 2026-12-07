@@ -132,8 +132,11 @@ function createClubPRService({ loadRepositories, graphql = createGitHubClient(pr
                 const repo = work.shift();
                 try {
                     if (stopped) { const error = new Error(); error.code = stopped; throw error; }
+                    // A repository may require many sequential PR/page reads.
+                    // Completing that work must not renew earlier observations.
+                    const checkedAt = now();
                     const prs = await fetchRepositoryPRs(graphql, owner, repo);
-                    snapshots.set(repo.id, { identity: String(repo.github_id), checkedAt: now(), items: prs });
+                    snapshots.set(repo.id, { identity: String(repo.github_id), checkedAt, items: prs });
                     errors = errors.filter(error => error.repository_id !== repo.id);
                     consecutiveFailures = 0;
                 } catch (error) {

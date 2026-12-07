@@ -57,7 +57,9 @@ curl --get 'http://localhost:3000/api/v1/organization/pull-requests' \
 
 响应包含 `items`、`total_count`、分页信息、筛选选项、`refreshing`、同步进度、`errors`、
 `partial`、`stale`、`last_updated_at`、`last_attempt_at` 与 `next_refresh_at`。
-`last_updated_at` 取当前范围内各仓库最后成功采集时间的最早值，不使用页面加载时间。
+`last_updated_at` 取当前范围内成功快照的仓库采集开始时间的最早值，不使用页面加载时间或采集结束时间。
+每条 PR 的 `checked_at` 同样保守地从该仓库开始采集时计算，`expires_at` 为该时间加缓存有效期。
+即使多页、多个 PR 的顺序采集耗时超过有效期，完成采集也不会为较早读到的数据重新续期；这些数据仍显示为过期、待确认。
 
 `PR_LIST_CACHE_SECONDS` 控制后台更新间隔，默认 300 秒，允许 30–3600 秒。
 请求在缓存到期时触发后台同步，同进程内合并并发更新；首次请求立即返回同步进度，后台同步期间前端每 5 秒轮询，
