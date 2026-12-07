@@ -8,7 +8,7 @@ const COLORS = { ready: 'bg-emerald-950 text-emerald-200 border-emerald-700', bl
 const CI = { passed: '必需检查通过', failed: '必需检查失败', pending: '检查运行中', not_required: '无必需检查', unknown: '检查待确认' };
 const REVIEW = { APPROVED: '审批通过', CHANGES_REQUESTED: '请求修改', REVIEW_REQUIRED: '等待审批', NOT_REQUIRED: '无必需审批' };
 const CHECK = { passed: '通过', failed: '失败', pending: '运行中', unknown: '未知' };
-const initialFilters = { q: '', sig: '', repository: '', branch: '', status: 'all', drafts: 'hide', sort: 'updated', page: 1, page_size: 20 };
+const initialFilters = { q: '', sig: '', repository: '', status: 'all', drafts: 'hide', sort: 'updated', page: 1, page_size: 20 };
 
 function safeURL(url) {
     try { return new URL(url).protocol === 'https:' ? url : undefined; } catch { return undefined; }
@@ -82,7 +82,7 @@ function PRCard({ pr }) {
 export default function ClubPRList({ refreshToken = 0 }) {
     const [filters, setFilters] = useState(initialFilters);
     const [result, setResult] = useState(null);
-    const [options, setOptions] = useState({ sigs: [], repositories: [], branches: [] });
+    const [options, setOptions] = useState({ sigs: [], repositories: [] });
     const [reload, setReload] = useState(0);
     const [poll, setPoll] = useState(0);
     const lastRefresh = useRef({ reload: 0, refreshToken: 0 });
@@ -102,7 +102,7 @@ export default function ClubPRList({ refreshToken = 0 }) {
             lastRefresh.current = { reload, refreshToken };
             const current = expirePRData(response);
             setResult({ key: queryKey, data: current });
-            setOptions({ sigs: response.sigs, repositories: response.repositories, branches: response.branches });
+            setOptions({ sigs: response.sigs, repositories: response.repositories });
             timer = setTimeout(() => {
                 if (cancelled) return;
                 setResult(previous => previous?.key === queryKey ? { ...previous, data: expirePRData(previous.data) } : previous);
@@ -148,12 +148,6 @@ export default function ClubPRList({ refreshToken = 0 }) {
             </select></label>
             <label className="text-xs text-gray-400">仓库<select aria-label="筛选 PR 仓库" value={filters.repository} onChange={e => change('repository', e.target.value)} className={`${selectClass} mt-1`}>
                 <option value="">全部仓库</option>{options.repositories.filter(repo => !filters.sig || repo.sig_id === Number(filters.sig)).map(repo => <option key={repo.id} value={repo.id}>{repo.name}</option>)}
-            </select></label>
-            <label className="text-xs text-gray-400">目标分支<select aria-label="筛选 PR 目标分支" value={filters.branch} onChange={e => change('branch', e.target.value)} className={`${selectClass} mt-1`}>
-                <option value="">全部分支</option>{options.branches.map(branch => <option key={branch} value={branch}>{branch}</option>)}
-            </select></label>
-            <label className="text-xs text-gray-400">草稿<select aria-label="筛选 PR 草稿" value={filters.drafts} onChange={e => change('drafts', e.target.value)} className={`${selectClass} mt-1`}>
-                <option value="hide">隐藏草稿</option><option value="include">包含草稿</option><option value="only">仅草稿</option>
             </select></label>
             <label className="text-xs text-gray-400">排序<select aria-label="PR 排序" value={filters.sort} onChange={e => change('sort', e.target.value)} className={`${selectClass} mt-1`}>
                 <option value="updated">最近更新</option><option value="oldest">开放最久</option>
