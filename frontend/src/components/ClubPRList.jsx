@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { getClubPullRequests } from '../services/api';
+import { expirePRData, revalidationDelay } from '../utils/clubPRFreshness';
 
 const STATES = { all: '全部', ready: '已就绪', waiting: '待审查', checking: '检查中', blocked: '有阻塞', draft: '草稿', unknown: '待确认' };
 const COLORS = { ready: 'bg-emerald-950 text-emerald-200 border-emerald-700', blocked: 'bg-red-950 text-red-200 border-red-800',
@@ -99,9 +100,14 @@ export default function ClubPRList({ refreshToken = 0 }) {
         getClubPullRequests(params, controller.signal).then(response => {
             if (cancelled) return;
             lastRefresh.current = { reload, refreshToken };
-            setResult({ key: queryKey, data: response });
+            const current = expirePRData(response);
+            setResult({ key: queryKey, data: current });
             setOptions({ sigs: response.sigs, repositories: response.repositories, branches: response.branches });
-            if (response.refreshing) timer = setTimeout(() => setPoll(n => n + 1), 5000);
+            timer = setTimeout(() => {
+                if (cancelled) return;
+                setResult(previous => previous?.key === queryKey ? { ...previous, data: expirePRData(previous.data) } : previous);
+                setPoll(n => n + 1);
+            }, revalidationDelay(current));
         }).catch(error => {
             if (!cancelled && !controller.signal.aborted) {
                 setResult(previous => ({ key: queryKey, data: previous?.key === queryKey && previous.data ? {
@@ -110,6 +116,7 @@ export default function ClubPRList({ refreshToken = 0 }) {
                         reasons: [...pr.reasons, '列表刷新失败，需重新确认状态'] })),
                 } : null,
                     error: error.response?.data?.error || 'PR 列表加载失败，请重试。' }));
+                timer = setTimeout(() => setPoll(n => n + 1), revalidationDelay(null));
             }
         });
         return () => { cancelled = true; controller.abort(); clearTimeout(timer); };

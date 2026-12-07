@@ -46,10 +46,10 @@ function readiness(pr, stale = false) {
         merge_state: pr.mergeStateStatus };
 }
 
-function normalizePR(pr, repo, checkedAt, stale) {
+function normalizePR(pr, repo, checkedAt, stale, expiresAt = null) {
     return { id: pr.id, number: pr.number, title: pr.title, url: pr.url, draft: pr.isDraft,
         head_sha: pr.headRefOid, base_branch: pr.baseRefName, created_at: pr.createdAt, updated_at: pr.updatedAt,
-        checked_at: checkedAt, stale, repository: { id: repo.id, name: repo.name, url: `https://github.com/${repo.owner}/${repo.name}` },
+        checked_at: checkedAt, expires_at: expiresAt, stale, repository: { id: repo.id, name: repo.name, url: `https://github.com/${repo.owner}/${repo.name}` },
         sig: { id: repo.sig_id, name: repo.sig_name }, author: pr.author,
         labels: pr.labels.map(l => l.name), reviewers: pr.reviewers,
         approvers: pr.reviews.filter(r => r.state === 'APPROVED' && r.author).map(r => ({ ...r.author,
@@ -115,13 +115,16 @@ function createClubPRService({ loadRepositories, graphql = createGitHubClient(pr
         if (!loadingCache) loadingCache = (async () => {
             try {
                 const value = JSON.parse(await cacheOperation(() => cache?.get(cacheKey)) || 'null');
-                if (value?.version === 1 && Array.isArray(value.repositories)) snapshots = new Map(value.repositories);
+                if (value?.version === 1 && Array.isArray(value.repositories)) {
+                    snapshots = new Map(value.repositories);
+                    errors = Array.isArray(value.errors) ? value.errors : [];
+                }
             } catch { /* Redis is optional; an in-process snapshot remains usable. */ }
         })();
         await loadingCache;
     }
     async function refresh(repos) {
-        errors = []; completed = 0;
+        completed = 0;
         const work = [...repos];
         let stopped = null, consecutiveFailures = 0;
         async function worker() {
@@ -131,17 +134,19 @@ function createClubPRService({ loadRepositories, graphql = createGitHubClient(pr
                     if (stopped) { const error = new Error(); error.code = stopped; throw error; }
                     const prs = await fetchRepositoryPRs(graphql, owner, repo);
                     snapshots.set(repo.id, { identity: String(repo.github_id), checkedAt: now(), items: prs });
+                    errors = errors.filter(error => error.repository_id !== repo.id);
                     consecutiveFailures = 0;
                 } catch (error) {
                     if (['rate_limit', 'credentials'].includes(error.code)) stopped = error.code;
                     if (error.code === 'upstream' && ++consecutiveFailures >= 3) stopped = 'upstream';
                     if (['access', 'credentials'].includes(error.code)) snapshots.delete(repo.id);
+                    errors = errors.filter(previous => previous.repository_id !== repo.id);
                     errors.push({ repository: error.code === 'access' ? `仓库 #${repo.id}` : repo.name, code: error.code || 'upstream', repository_id: repo.id });
                 } finally { completed++; }
             }
         }
         await Promise.all(Array.from({ length: concurrency }, worker));
-        try { await cacheOperation(() => cache?.set(cacheKey, JSON.stringify({ version: 1, repositories: [...snapshots] }), { EX: 86400 })); }
+        try { await cacheOperation(() => cache?.set(cacheKey, JSON.stringify({ version: 1, repositories: [...snapshots], errors }), { EX: 86400 })); }
         catch { /* Serve the process-local snapshot when Redis is unavailable. */ }
     }
     async function get(query) {
@@ -158,7 +163,9 @@ function createClubPRService({ loadRepositories, graphql = createGitHubClient(pr
                 lastFinished = now(); nextAutomaticRefresh = lastFinished + ttlSeconds * 1000; job = null;
             });
         }
-        const failureIds = new Set(errors.map(e => e.repository_id));
+        const currentIds = new Set(repos.map(repo => repo.id));
+        const currentErrors = errors.filter(error => currentIds.has(error.repository_id));
+        const failureIds = new Set(currentErrors.map(e => e.repository_id));
         const items = [], timestamps = [], publicRepos = [];
         for (const repo of repos) {
             const saved = snapshots.get(repo.id);
@@ -166,11 +173,12 @@ function createClubPRService({ loadRepositories, graphql = createGitHubClient(pr
             publicRepos.push(repo);
             const stale = now() - saved.checkedAt >= ttlSeconds * 1000 || failureIds.has(repo.id);
             timestamps.push(saved.checkedAt);
-            for (const pr of saved.items) items.push(normalizePR(pr, repo, new Date(saved.checkedAt).toISOString(), stale));
+            for (const pr of saved.items) items.push(normalizePR(pr, repo, new Date(saved.checkedAt).toISOString(), stale,
+                new Date(saved.checkedAt + ttlSeconds * 1000).toISOString()));
         }
         return { ...filterList(items, query), refreshing: Boolean(job),
-            progress: { completed, total: repos.length }, partial: errors.length > 0,
-            stale: items.some(pr => pr.stale), errors,
+            progress: { completed, total: repos.length }, partial: currentErrors.length > 0,
+            stale: items.some(pr => pr.stale), errors: currentErrors,
             last_updated_at: timestamps.length ? new Date(Math.min(...timestamps)).toISOString() : null,
             last_attempt_at: lastAttempt === null ? null : new Date(lastAttempt).toISOString(),
             next_refresh_at: lastAttempt === null ? null : new Date(nextAutomaticRefresh).toISOString(),

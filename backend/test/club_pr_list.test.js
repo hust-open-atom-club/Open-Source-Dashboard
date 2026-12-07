@@ -81,6 +81,7 @@ test('background refresh, single-flight, TTL, manual throttle, updated heads and
     await service.waitForRefresh();
     const initial = await service.get(parseQuery({}));
     assert.equal(initial.items[0].status, 'ready');
+    assert.equal(Date.parse(initial.items[0].expires_at) - Date.parse(initial.items[0].checked_at), 300000);
     const calls = s.calls;
     await service.get(parseQuery({ refresh: '1' }));
     assert.equal(s.calls, calls);
@@ -173,4 +174,57 @@ test('a SIG reassignment uses current metadata even with a fresh cached reposito
     const changed = await service.get(parseQuery({ sig: '99' }));
     assert.equal(changed.items[0].sig.name, 'New SIG');
     await service.waitForRefresh();
+});
+
+test('failed snapshots remain unknown during a pending retry and after cache hydration', async () => {
+    let clock = 1000000, mode = 'ok', release;
+    let stored;
+    const s = source();
+    const cache = { get: async () => stored, set: async (_key, value) => { stored = value; } };
+    const graphql = async (query, variables) => {
+        if (mode === 'pending') await new Promise(resolve => { release = resolve; });
+        return s.graphql(query, variables);
+    };
+    const options = { loadRepositories: async () => [repo], graphql, cache, now: () => clock };
+    const service = createClubPRService(options);
+    await service.get(parseQuery({})); await service.waitForRefresh();
+    clock += 31000; s.mode = 'fail';
+    await service.get(parseQuery({ refresh: '1' })); await service.waitForRefresh();
+    assert.equal((await service.get(parseQuery({}))).items[0].status, 'unknown');
+    clock += 31000; mode = 'pending'; s.mode = 'ok';
+    const retry = await service.get(parseQuery({ refresh: '1' }));
+    assert.equal(retry.items[0].stale, true); assert.equal(retry.items[0].status, 'unknown');
+    assert.equal(retry.partial, true);
+    mode = 'ok'; release(); await service.waitForRefresh();
+    assert.equal((await service.get(parseQuery({}))).items[0].status, 'ready');
+    // A process restart must not silently erase a recorded failed refresh.
+    s.mode = 'fail'; clock += 31000;
+    await service.get(parseQuery({ refresh: '1' })); await service.waitForRefresh();
+    mode = 'pending'; s.mode = 'ok';
+    const restarted = createClubPRService(options);
+    const hydrated = await restarted.get(parseQuery({}));
+    assert.equal(hydrated.items[0].status, 'unknown'); assert.equal(hydrated.partial, true);
+    mode = 'ok'; release(); await restarted.waitForRefresh();
+});
+
+test('the HTTP API exposes per-repository expiry and suppresses readiness at expiry', async t => {
+    let clock = 1000000;
+    const s = source();
+    const service = createClubPRService({ loadRepositories: async () => [repo], graphql: s.graphql, now: () => clock });
+    const app = express(); registerClubPRRoute(app, service);
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise(resolve => server.once('listening', resolve));
+    t.after(() => new Promise(resolve => server.close(resolve)));
+    const url = `http://127.0.0.1:${server.address().port}/api/v1/organization/pull-requests`;
+    await fetch(url); await service.waitForRefresh();
+    const fresh = await (await fetch(url)).json();
+    assert.equal(fresh.items[0].status, 'ready');
+    assert.equal(Date.parse(fresh.items[0].expires_at), clock + 300000);
+    assert.equal(Date.parse(fresh.next_refresh_at), clock + 300000);
+    clock += 300000; s.mode = 'fail';
+    const expired = await (await fetch(url)).json();
+    assert.equal(expired.items[0].status, 'unknown'); assert.equal(expired.items[0].stale, true);
+    await service.waitForRefresh();
+    const failed = await (await fetch(url)).json();
+    assert.equal(failed.partial, true); assert.equal(failed.items[0].status, 'unknown');
 });

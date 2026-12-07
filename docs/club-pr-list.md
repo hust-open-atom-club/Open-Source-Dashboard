@@ -32,6 +32,18 @@ PR 更新提交或目标分支时，下次采集重新获取全部状态；采�
 
 `GET /api/v1/organization/pull-requests`
 
+本地后端启动后，可以直接通过 API 检查当前列表，无需运行浏览器：
+
+```sh
+curl --get 'http://localhost:3000/api/v1/organization/pull-requests' \
+  --data-urlencode 'status=ready' \
+  --data-urlencode 'page=1' \
+  --data-urlencode 'page_size=20'
+```
+
+首次响应可能带 `refreshing: true`；再次请求可读取后台同步结果。
+手动请求更新时加 `refresh=1`，服务端仍保留最短 30 秒间隔。
+
 | 参数 | 含义 |
 | --- | --- |
 | `q` | 仓库、PR 编号（可带 `#`）、标题或作者搜索，最长 200 字符 |
@@ -48,8 +60,10 @@ PR 更新提交或目标分支时，下次采集重新获取全部状态；采�
 `last_updated_at` 取当前范围内各仓库最后成功采集时间的最早值，不使用页面加载时间。
 
 `PR_LIST_CACHE_SECONDS` 控制后台更新间隔，默认 300 秒，允许 30–3600 秒。
-请求在缓存到期时触发后台同步，同进程内合并并发更新；首次请求立即返回同步进度，前端每 5 秒轮询，
+请求在缓存到期时触发后台同步，同进程内合并并发更新；首次请求立即返回同步进度，后台同步期间前端每 5 秒轮询，
 避免将多仓库 GitHub 采集阻塞在一次浏览器请求中。访问量为零时不主动轮询 GitHub。
+同步完成后，前端根据 `next_refresh_at` 和每条 PR 的 `expires_at` 安排下一次请求，页面久置也会自动重新校验。
+仓库快照过期时先将对应显示状态改为待确认，再等待新响应；暂时无法请求 API 时以 30 秒间隔重试。
 不同后端进程会各自调度，部署多个副本时应评估总 API 预算。
 遇到限流或凭据失效时停止本轮新增源请求；连续三个上游故障也会暂时停止本轮请求，避免对大量仓库逐一等待超时。
 下一轮自动刷新间隔从本轮结束时计算，避免一次缓慢失败触发持续重试。
@@ -59,29 +73,28 @@ PR 更新提交或目标分支时，下次采集重新获取全部状态；采�
 GitHub 确认仓库不再公开或无法访问时移除缓存结果；仓库移出统计范围时立即从响应排除。
 限流或上游临时失败时保留上次成功数据并标为过期，过期 PR 不显示“已就绪”；
 无法获得任何结果时返回同步失败提示，而不是正常空列表。
+每个仓库的失败标记会随缓存保存，重试开始或进程重启不会清除它；只有该仓库成功采集后才恢复正常状态。
 
 最近成功的仓库快照写入现有 Redis，最长保存一天，Redis 不可用时使用进程内缓存。
 不新增数据库表，不写入贡献日快照，也不修改原有 PR 统计口径。
 
 ## 验证
 
-后端执行 `cd backend && npm test`。新增测试覆盖状态计算、分页、仓库身份/公开性变化、
-PR 关闭、新 head、缓存、限流、并发刷新及 HTTP 参数校验。
+后端执行 `cd backend && npm test`。测试覆盖状态计算、分页、仓库身份/公开性变化、
+PR 关闭、新 head、缓存、限流、并发刷新、失败重试及 HTTP 参数校验。
 
 前端执行：
 
 ```sh
 cd frontend
 npm ci
-npx playwright install chromium
+npm test
 npm run lint
 npm run build
-npm run test:e2e
 ```
 
-本机已有 Chrome 时，也可以用 `PLAYWRIGHT_CHROMIUM_CHANNEL=chrome npm run test:e2e`。
-浏览器测试通过独立 fixture 和模拟 API 验证真实组件，覆盖桌面/手机布局、分页筛选、请求乱序、
-后台轮询及错误提示，不依赖生产数据库或 GitHub Token。CI 同样运行 Chromium 测试。
+前端使用 Node.js 内置测试运行器验证到期时间计算、自动重验证与过期待确认状态，不使用浏览器自动化。
+后端 HTTP 测试直接请求列表 API，不依赖生产数据库或真实 GitHub Token。
 
 参考：[Zephyr Merge List](https://merge-list.zephyrproject.io/)、
 [GitHub PR 字段](https://docs.github.com/en/graphql/reference/pulls)、
