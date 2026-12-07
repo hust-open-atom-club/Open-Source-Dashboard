@@ -1,0 +1,4 @@
+Netlify Deploy Preview smoke test
+Repository: hust-open-atom-club/Open-Source-Dashboard
+Branch: test/netlify-preview-20261207
+Purpose: verify a newly opened pull request triggers a Deploy Preview.
