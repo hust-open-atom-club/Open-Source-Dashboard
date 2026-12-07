@@ -67,6 +67,7 @@ services:
       PORT: 3000
       GITHUB_TOKEN: ${GITHUB_TOKEN:?Set GITHUB_TOKEN in the repository root .env file}
       GITHUB_SIG_PROPERTY: ${GITHUB_SIG_PROPERTY:-osd_sig}
+      PR_LIST_CACHE_SECONDS: ${PR_LIST_CACHE_SECONDS:-300}
       DB_USER: ${POSTGRES_USER:-postgres}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       DB_NAME: ${POSTGRES_DB:-oss_dashboard}

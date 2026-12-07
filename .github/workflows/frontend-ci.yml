@@ -41,3 +41,9 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Test desktop and mobile PR list
+        run: npm run test:e2e
