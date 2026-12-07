@@ -29,6 +29,7 @@ const { collectSnapshotBatch, publishSnapshotBatch, readSnapshotGeneration, inva
 const { backfillSnapshotDates } = require('./snapshot_backfill');
 const { installSnapshotCache } = require('./snapshot_cache');
 const { repairMissingRepositoryHistory } = require('./repository_history_backfill');
+const { TRACKED_REPOS_SQL, createClubPRService, registerClubPRRoute } = require('./club_pr_list');
 const {
     REPOSITORY_INSIGHTS_SQL,
     mapRepositoryInsightRows,
@@ -184,6 +185,21 @@ async function synchronizeRepositoryMetadata() {
 app.use(express.json());
 // Allow CORS from any origin for external access
 app.use(require('cors')());
+
+const clubPRService = createClubPRService({
+    owner: ORG_NAME,
+    ttlSeconds: Number(process.env.PR_LIST_CACHE_SECONDS || 300),
+    cache: {
+        get: key => redisClient.isReady ? redisClient.get(key) : null,
+        set: (key, value, options) => redisClient.isReady ? redisClient.set(key, value, options) : undefined,
+    },
+    loadRepositories: async () => {
+        const org = await getMonitoredOrg();
+        if (!org) throw new Error('Organization not found');
+        return (await pool.query(TRACKED_REPOS_SQL, [org.id])).rows;
+    },
+});
+registerClubPRRoute(app, clubPRService);
 
 // --- GitHub API Utility ---
 

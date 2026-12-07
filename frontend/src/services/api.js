@@ -8,6 +8,11 @@ const api = axios.create({
     timeout: 10000,
 });
 
+export const getClubPullRequests = async (params, signal) => {
+    const response = await api.get('/organization/pull-requests', { params, signal });
+    return response.data;
+};
+
 export const getOrgSummary = async (range = '30d') => {
     try {
         const response = await api.get('/organization/summary', { params: { range } });

@@ -41,3 +41,6 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Test PR cache freshness
+        run: npm test

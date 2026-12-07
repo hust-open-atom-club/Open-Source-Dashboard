@@ -12,6 +12,7 @@
 - 展示趋势、增长分析、SIG 对比、活跃仓库和贡献者排行榜
 - 使用 GitHub Repository Custom Property `osd_sig` 管理仓库与 SIG 的归属关系
 - 提供数据更新时间状态，以及 CSV、Excel、PDF 导出
+- 提供[俱乐部 PR 列表](docs/club-pr-list.md)，跟踪当前开放 PR 的审查、CI 与合并阻塞状态
 - 使用 PostgreSQL 持久化数据、Redis 缓存查询，并通过 Docker Compose 编排服务
 
 ## 界面预览

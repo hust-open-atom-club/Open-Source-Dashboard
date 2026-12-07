@@ -19,6 +19,7 @@ import ContributorStats from './ContributorStats';
 import DayDetailModal from './DayDetailModal';
 import SIGContributorModal from './SIGContributorModal';
 import RepositoryInsights from './RepositoryInsights';
+import ClubPRList from './ClubPRList';
 import { ToastContainer } from './Toast';
 import { useToast } from '../hooks/useToast';
 
@@ -245,6 +246,7 @@ const Dashboard = () => {
                         </svg>
                         刷新
                     </button>
+                    <a href="#club-pull-requests" className="rounded-lg border border-blue-500/50 px-4 py-2 text-sm font-medium text-blue-200 hover:bg-blue-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400">俱乐部 PR</a>
                     <ExportMenu
                         type="org"
                         range={range}
@@ -426,6 +428,8 @@ const Dashboard = () => {
                 {/* Contributor Leaderboard */}
                 <ContributorLeaderboard range={range} />
             </div>
+
+            <ClubPRList refreshToken={repositoryRefreshToken} />
 
             <footer className="mt-12 border-t border-gray-800 py-8 text-sm text-gray-400">
                 <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
