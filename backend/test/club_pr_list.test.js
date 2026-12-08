@@ -64,6 +64,7 @@ function source() {
     state.graphql = async (query, vars) => {
         state.calls++;
         if (state.mode === 'fail' || state.mode === 'rate_limit') { const error = new Error('secret must not leak'); error.code = state.mode === 'fail' ? 'upstream' : 'rate_limit'; throw error; }
+        if (state.mode === 'inaccessible') return { repository: null };
         const base = { id: 'node', databaseId: 123, isPrivate: state.mode === 'private' };
         if (query.includes('query ClubPullRequests(')) return { repository: { ...base, pullRequests: page([{ number: 1 }]) } };
         return { repository: { ...base, pullRequest: { ...pr({ headRefOid: state.head, state: state.mode === 'closed' ? 'CLOSED' : 'OPEN' }),
@@ -93,7 +94,7 @@ test('background refresh, single-flight, TTL, manual throttle, updated heads and
     assert.equal((await service.get(parseQuery({}))).total_count, 0);
 });
 
-test('failure retains explicitly stale data, access revocation purges it, repository removal filters immediately', async () => {
+test('private repositories are excluded without errors, while unknown access remains a failure', async () => {
     let clock = 1000000, repos = [repo];
     const s = source();
     const service = createClubPRService({ loadRepositories: async () => repos, graphql: s.graphql, now: () => clock });
@@ -105,13 +106,45 @@ test('failure retains explicitly stale data, access revocation purges it, reposi
     assert.equal(stale.partial, true); assert(!JSON.stringify(stale).includes('secret'));
     clock += 301000; s.mode = 'private';
     await service.get(parseQuery({})); await service.waitForRefresh();
-    assert.equal((await service.get(parseQuery({}))).items.length, 0);
-    assert.equal((await service.get(parseQuery({}))).repositories.length, 0);
+    const privateResult = await service.get(parseQuery({}));
+    assert.deepEqual(privateResult.items, []);
+    assert.deepEqual(privateResult.repositories, []);
+    assert.deepEqual(privateResult.errors, []);
+    assert.equal(privateResult.partial, false);
+    assert.deepEqual(privateResult.progress, { completed: 1, total: 1 });
+
+    clock += 301000; s.mode = 'inaccessible';
+    await service.get(parseQuery({})); await service.waitForRefresh();
+    const inaccessible = await service.get(parseQuery({}));
+    assert.equal(inaccessible.partial, true);
+    assert.deepEqual(inaccessible.errors, [{ repository: repo.name, repository_id: repo.id, code: 'access' }]);
+
     clock += 301000; s.mode = 'ok';
     await service.get(parseQuery({})); await service.waitForRefresh();
+    assert.equal((await service.get(parseQuery({}))).total_count, 1);
     repos = [];
     assert.equal((await service.get(parseQuery({}))).items.length, 0);
     await service.waitForRefresh();
+});
+
+test('a cached sync error shows the current repository name before the retry completes', async () => {
+    const s = source();
+    let resume;
+    const pending = new Promise(resolve => { resume = resolve; });
+    const service = createClubPRService({
+        loadRepositories: async () => [repo],
+        graphql: async (...args) => { await pending; return s.graphql(...args); },
+        cache: { get: async () => JSON.stringify({ version: 1, repositories: [],
+            errors: [{ repository: `仓库 #${repo.id}`, repository_id: repo.id, code: 'access' }] }) },
+    });
+    try {
+        const result = await service.get(parseQuery({}));
+        assert.equal(result.refreshing, true);
+        assert.deepEqual(result.errors, [{ repository: repo.name, repository_id: repo.id, code: 'access' }]);
+    } finally {
+        resume();
+        await service.waitForRefresh();
+    }
 });
 
 test('cache outage does not hide source results, rate limiting does not spin or erase prior data', async () => {

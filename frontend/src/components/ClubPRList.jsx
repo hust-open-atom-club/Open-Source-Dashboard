@@ -10,6 +10,17 @@ const REVIEW = { APPROVED: '审批通过', CHANGES_REQUESTED: '请求修改', RE
 const CHECK = { passed: '通过', failed: '失败', pending: '运行中', unknown: '未知' };
 const initialFilters = { q: '', sig: '', repository: '', status: 'all', drafts: 'hide', sort: 'updated', page: 1, page_size: 20 };
 
+function pageCount(data) {
+    return Math.max(1, Math.ceil(data.total_count / data.page_size));
+}
+
+function pageNumbers(current, total) {
+    if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
+    if (current <= 4) return [1, 2, 3, 4, 5, 'after', total];
+    if (current >= total - 3) return [1, 'before', total - 4, total - 3, total - 2, total - 1, total];
+    return [1, 'before', current - 1, current, current + 1, 'after', total];
+}
+
 function safeURL(url) {
     try { return new URL(url).protocol === 'https:' ? url : undefined; } catch { return undefined; }
 }
@@ -86,6 +97,7 @@ export default function ClubPRList({ refreshToken = 0 }) {
     const [reload, setReload] = useState(0);
     const [poll, setPoll] = useState(0);
     const lastRefresh = useRef({ reload: 0, refreshToken: 0 });
+    const headingRef = useRef(null);
     const queryKey = JSON.stringify(filters);
     const active = result?.key === queryKey ? result : null;
     const data = active?.data;
@@ -100,6 +112,11 @@ export default function ClubPRList({ refreshToken = 0 }) {
         getClubPullRequests(params, controller.signal).then(response => {
             if (cancelled) return;
             lastRefresh.current = { reload, refreshToken };
+            const lastPage = pageCount(response);
+            if (!response.refreshing && response.page > lastPage) {
+                setFilters(previous => ({ ...previous, page: lastPage }));
+                return;
+            }
             const current = expirePRData(response);
             setResult({ key: queryKey, data: current });
             setOptions({ sigs: response.sigs, repositories: response.repositories });
@@ -125,15 +142,22 @@ export default function ClubPRList({ refreshToken = 0 }) {
     const change = (field, value) => setFilters(previous => ({ ...previous, [field]: value, page: 1,
         ...(field === 'sig' ? { repository: '' } : {}) }));
     const refresh = () => { setPoll(0); setReload(n => n + 1); };
-    const pages = data ? Math.max(1, Math.ceil(data.total_count / filters.page_size)) : 1;
+    const pages = data ? pageCount(data) : 1;
+    const goToPage = page => {
+        if (page < 1 || page > pages || page === filters.page) return;
+        setFilters(previous => ({ ...previous, page }));
+        headingRef.current?.focus();
+    };
     const selectClass = 'min-w-0 w-full rounded-lg border border-gray-600 bg-gray-900 px-3 py-2 text-sm text-white focus:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-400/40';
-    const buttonClass = 'rounded-lg border border-gray-600 px-3 py-2 text-sm text-gray-200 hover:bg-gray-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400 disabled:cursor-not-allowed disabled:opacity-40';
+    const buttonBase = 'rounded-lg border px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-400';
+    const buttonDefault = 'border-gray-600 text-gray-200 hover:bg-gray-700';
+    const buttonClass = `${buttonBase} ${buttonDefault} disabled:cursor-not-allowed disabled:opacity-40`;
 
     return <section id="club-pull-requests" className="mb-8 scroll-mt-6 rounded-2xl border border-blue-500/20 bg-gray-800/70 p-4 shadow-xl md:p-6" aria-labelledby="club-pr-heading">
         <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
                 <p className="mb-1 text-xs font-medium tracking-widest text-blue-300">当前开放 PR</p>
-                <h2 id="club-pr-heading" className="text-2xl font-bold text-white">俱乐部 PR 列表</h2>
+                <h2 id="club-pr-heading" ref={headingRef} tabIndex={-1} className="text-2xl font-bold text-white">俱乐部 PR 列表</h2>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-400">纳入看板的公开仓库 · 不受顶部历史时间范围限制 · 开放时长从 PR 创建时间计算</p>
             </div>
             <button type="button" onClick={refresh} className={buttonClass} aria-label="刷新俱乐部 PR 列表">刷新列表</button>
@@ -171,10 +195,14 @@ export default function ClubPRList({ refreshToken = 0 }) {
         </p>}
         {data && <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-gray-400">
             <span>共 {data.total_count} 条 · 第 {data.page} / {pages} 页</span>
-            <div className="flex gap-2">
-                <button type="button" className={buttonClass} disabled={filters.page <= 1} onClick={() => setFilters(p => ({ ...p, page: p.page - 1 }))}>上一页</button>
-                <button type="button" className={buttonClass} disabled={filters.page >= pages} onClick={() => setFilters(p => ({ ...p, page: p.page + 1 }))}>下一页</button>
-            </div>
+            <nav aria-label="俱乐部 PR 分页" className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
+                <button type="button" className={buttonClass} disabled={data.page <= 1} onClick={() => goToPage(data.page - 1)}>上一页</button>
+                {pageNumbers(data.page, pages).map(page => typeof page === 'number'
+                    ? <button key={page} type="button" aria-label={`第 ${page} 页`} aria-current={page === data.page ? 'page' : undefined}
+                        onClick={() => goToPage(page)} className={`${buttonBase} min-w-9 tabular-nums ${page === data.page ? 'border-blue-400 bg-blue-700 text-white' : buttonDefault}`}>{page}</button>
+                    : <span key={page} className="px-1" aria-hidden="true">…</span>)}
+                <button type="button" className={buttonClass} disabled={data.page >= pages} onClick={() => goToPage(data.page + 1)}>下一页</button>
+            </nav>
         </div>}
     </section>;
 }

@@ -140,11 +140,16 @@ function createClubPRService({ loadRepositories, graphql = createGitHubClient(pr
                     errors = errors.filter(error => error.repository_id !== repo.id);
                     consecutiveFailures = 0;
                 } catch (error) {
+                    errors = errors.filter(previous => previous.repository_id !== repo.id);
+                    if (error.code === 'private_repository') {
+                        snapshots.delete(repo.id);
+                        consecutiveFailures = 0;
+                        continue;
+                    }
                     if (['rate_limit', 'credentials'].includes(error.code)) stopped = error.code;
                     if (error.code === 'upstream' && ++consecutiveFailures >= 3) stopped = 'upstream';
                     if (['access', 'credentials'].includes(error.code)) snapshots.delete(repo.id);
-                    errors = errors.filter(previous => previous.repository_id !== repo.id);
-                    errors.push({ repository: error.code === 'access' ? `仓库 #${repo.id}` : repo.name, code: error.code || 'upstream', repository_id: repo.id });
+                    errors.push({ repository: repo.name, code: error.code || 'upstream', repository_id: repo.id });
                 } finally { completed++; }
             }
         }
@@ -166,8 +171,9 @@ function createClubPRService({ loadRepositories, graphql = createGitHubClient(pr
                 lastFinished = now(); nextAutomaticRefresh = lastFinished + ttlSeconds * 1000; job = null;
             });
         }
-        const currentIds = new Set(repos.map(repo => repo.id));
-        const currentErrors = errors.filter(error => currentIds.has(error.repository_id));
+        const repositoryNames = new Map(repos.map(repo => [repo.id, repo.name]));
+        const currentErrors = errors.filter(error => repositoryNames.has(error.repository_id))
+            .map(error => ({ ...error, repository: repositoryNames.get(error.repository_id) }));
         const failureIds = new Set(currentErrors.map(e => e.repository_id));
         const items = [], timestamps = [], publicRepos = [];
         for (const repo of repos) {
