@@ -29,8 +29,12 @@ test('paginates PRs and all nested connections without conflating same-number re
 
 test('rejects incomplete pagination, private/recreated repositories, and changing heads', async () => {
     await assert.rejects(fetchRepositoryPRs(async () => ({ repository: { ...base, pullRequests: page([], 'repeat') } }), 'club', repo), /incomplete/);
-    for (const changed of [{ isPrivate: true }, { databaseId: 999 }]) {
-        await assert.rejects(fetchRepositoryPRs(async () => ({ repository: { ...base, ...changed, pullRequests: page([]) } }), 'club', repo), /access/);
+    for (const [changed, code] of [
+        [{ isPrivate: true }, 'private_repository'],
+        [{ databaseId: 999, isPrivate: true }, 'access'],
+        [{ isPrivate: null }, 'access'],
+    ]) {
+        await assert.rejects(fetchRepositoryPRs(async () => ({ repository: { ...base, ...changed, pullRequests: page([]) } }), 'club', repo), { code });
     }
     let n = 0;
     await assert.rejects(fetchRepositoryPRs(async (query, v) => ({ repository: { ...base,

@@ -82,7 +82,9 @@ function nextCursor(connection, previous, seen) {
 function publicRepository(data, repo) {
     const source = data?.repository;
     // Compare stable IDs, not just names, including after a transfer/recreation.
-    if (!source || String(source.databaseId) !== String(repo.github_id) || source.isPrivate !== false) throw new SourceError('access');
+    if (!source || String(source.databaseId) !== String(repo.github_id)) throw new SourceError('access');
+    if (source.isPrivate === true) throw new SourceError('private_repository');
+    if (source.isPrivate !== false) throw new SourceError('access');
     return source;
 }
 
