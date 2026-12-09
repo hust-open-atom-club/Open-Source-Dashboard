@@ -33,6 +33,7 @@ curl 'http://localhost:3000/api/v1/organization/timeseries/aggregated?range=90d&
 | GET | `/api/v1/organization/sigs` | SIG 的 ID 和名称列表 |
 | GET | `/api/v1/organization/repositories` | 组织内仓库级指标 |
 | GET | `/api/v1/organization/timeseries` | 组织活动日时间序列 |
+| GET | `/api/v1/organization/pull-requests` | 俱乐部当前开放 PR 列表与合并就绪状态，不使用 `range` |
 
 示例：
 
@@ -50,6 +51,39 @@ curl 'http://localhost:3000/api/v1/organization/repositories?range=30d'
 ```
 
 从未成功完成定时采集时，`last_updated_at` 可能为 `null`，且 `data_status` 为 `missing`。
+
+### 俱乐部 PR 列表
+
+`GET /api/v1/organization/pull-requests` 返回已纳入统计的公开仓库中当前开放的 PR，以及审查、必需检查和合并阻塞状态。列表反映 GitHub 的当前状态，不使用 `range`，也不参与贡献统计。
+
+| 参数 | 说明 |
+|------|------|
+| `q` | 按仓库、PR 编号、标题或作者搜索，最长 200 字符 |
+| `sig`、`repository` | 按看板内的 SIG、仓库 ID 筛选 |
+| `branch` | 目标分支 |
+| `status` | `all`（默认）、`ready`、`waiting`、`checking`、`blocked`、`draft`、`unknown` |
+| `drafts` | `hide`（默认）、`include`、`only` |
+| `sort` | `updated`（默认）、`oldest` |
+| `page`、`page_size` | 页码默认 `1`，每页默认 `20`，最大为 `100` |
+| `refresh` | 传 `1` 时请求后台更新，组织内最短间隔 30 秒 |
+
+```bash
+curl --get 'http://localhost:3000/api/v1/organization/pull-requests' --data-urlencode 'status=ready' --data-urlencode 'page_size=20'
+```
+
+响应中的 `items` 为当前页的 PR，`total_count` 为筛选后的总数。同步状态字段示例：
+
+```json
+{
+  "refreshing": false,
+  "partial": false,
+  "stale": false,
+  "last_updated_at": "2026-12-09T10:13:41.741Z",
+  "next_refresh_at": "2026-12-09T10:18:41.741Z"
+}
+```
+
+`refreshing` 表示后台同步仍在进行，`partial` 表示部分仓库同步失败，`stale` 表示列表中存在已过期的数据。参数不合法返回 `400`，列表暂时不可用返回 `503`，响应不缓存（`Cache-Control: no-store`）。状态口径、缓存有效期与 `PR_LIST_CACHE_SECONDS` 见[俱乐部 PR 列表](club-pr-list.md)。
 
 ### SIG 数据
 
