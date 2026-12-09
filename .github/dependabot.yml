@@ -1,0 +1,43 @@
+version: 2
+
+# Routine dependency updates. Pull requests for vulnerable dependencies are a
+# separate repository setting ("Dependabot security updates").
+updates:
+  # Minor and patch updates share one pull request each week. Major updates
+  # get a pull request each, since they need a real review.
+  - package-ecosystem: npm
+    directory: /backend
+    schedule:
+      interval: weekly
+    groups:
+      backend-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      frontend-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # Actions referenced by the workflows in .github/workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+# Base images are not covered on purpose. For Docker, Dependabot only compares
+# tags of the same or lower precision, so for node:26-bookworm-slim and
+# nginx:1.30-alpine it could only propose switching lines: Node.js 27, which
+# never reaches LTS, or an nginx mainline release. The floating tags pick up
+# patch-level fixes on every build, which runs on a fresh runner.
