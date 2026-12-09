@@ -1777,10 +1777,18 @@ app.post('/api/v1/export/pdf', async (req, res) => {
         const doc = new PDFDocument({ margin: 50, size: 'A4' });
         const buffers = [];
 
-        // 注册中文字体 (SimHei 黑体)
-        const chineseFontPath = path.join(__dirname, 'fonts', 'simhei.ttf');
-        doc.registerFont('SimHei', chineseFontPath);
-        doc.font('SimHei');
+        // 注册中文字体 (Noto Sans SC，SIL OFL 1.1，见 fonts/README.md)
+        const chineseFontPath = path.join(__dirname, 'fonts', 'NotoSansSC-Regular.otf');
+        doc.registerFont('NotoSansSC', chineseFontPath);
+        doc.font('NotoSansSC');
+        // PDFKit 用内嵌字体的 ascent / descent / lineGap 计算行高、基线和下划线位置。
+        // Noto Sans SC 的行高是 1.448em，会让第一页放不下；这里沿用此前 SimHei 的度量
+        // (hhea 220 / 36 / 36，unitsPerEm 256)，保持原有分页和表格行距。
+        Object.assign(doc._font, {
+            ascender: 220 / 256 * 1000,
+            descender: -36 / 256 * 1000,
+            lineGap: 36 / 256 * 1000,
+        });
 
         doc.on('data', buffers.push.bind(buffers));
         doc.on('end', () => {
@@ -1917,7 +1925,7 @@ app.post('/api/v1/export/pdf', async (req, res) => {
         // === 贡献者排行榜 ===
         if (contributors && contributors.length > 0) {
             doc.addPage();
-            doc.font('SimHei');
+            doc.font('NotoSansSC');
             doc.fontSize(14).text('贡献者排行榜 TOP 20', { underline: true });
             doc.moveDown(0.5);
             doc.fontSize(10);
@@ -1957,7 +1965,7 @@ app.post('/api/v1/export/pdf', async (req, res) => {
         // === 趋势数据（可选）===
         if (timeseries && timeseries.length > 0 && timeseries.length <= 31) {
             doc.addPage();
-            doc.font('SimHei');
+            doc.font('NotoSansSC');
             doc.fontSize(14).text('每日趋势数据', { underline: true });
             doc.moveDown(0.5);
             doc.fontSize(9);
