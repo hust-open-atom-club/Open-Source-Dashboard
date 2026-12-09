@@ -11,7 +11,7 @@
     "test": "node --test"
   },
   "engines": {
-    "node": "^20.19.0 || >=22.12.0"
+    "node": ">=22.12.0"
   },
   "dependencies": {
     "@tailwindcss/postcss": "^4.1.17",
