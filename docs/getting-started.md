@@ -13,7 +13,7 @@ Docker Compose：
 
 本机开发：
 
-- Node.js 20+
+- Node.js 22.12+
 - PostgreSQL
 - Redis
 

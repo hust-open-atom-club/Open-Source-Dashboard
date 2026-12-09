@@ -4,7 +4,7 @@
 
 ## 本机开发
 
-需要 Node.js `^20.19.0 || >=22.12.0` 和 npm。先按[本机开发步骤](../docs/getting-started.md#本机开发)启动 PostgreSQL、Redis 与后端；后端默认监听 `http://localhost:3000`。然后在仓库根目录执行：
+需要 Node.js `>=22.12.0` 和 npm。先按[本机开发步骤](../docs/getting-started.md#本机开发)启动 PostgreSQL、Redis 与后端；后端默认监听 `http://localhost:3000`。然后在仓库根目录执行：
 
 ```bash
 cd frontend
