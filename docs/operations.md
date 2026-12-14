@@ -52,6 +52,7 @@ psql -d oss_dashboard -f db/migrations/003_organization_ingestion_freshness.sql
 psql -d oss_dashboard -f db/migrations/004_snapshot_generation.sql
 psql -d oss_dashboard -f db/migrations/005_repository_github_created_at.sql
 psql -d oss_dashboard -f db/migrations/006_rename_rtthread_to_rtos.sql
+psql -d oss_dashboard -f db/migrations/007_merge_hust_os_infra_sig.sql
 ```
 
 生产数据库迁移前：
@@ -63,6 +64,8 @@ psql -d oss_dashboard -f db/migrations/006_rename_rtthread_to_rtos.sql
 不要在已有生产数据库上重新执行完整的 `db/schema.sql` 代替迁移。
 
 `006` 将旧的 `rtthread` 分类改为 `rtos`（RTOS SIG），保留 SIG ID、仓库关联和历史快照。升级时先执行迁移，再启动新版后端并同步仓库。
+
+`007` 将镜像站运维 SIG 和数字基础设施维护 SIG 合并为 `hust_os_infra`（HUST OS Infra SIG）。迁移保留仓库 ID、仓库日快照和贡献者记录，从仓库日快照重建合并后的 SIG 日汇总，随后移除旧分类。迁移后用新版后端同步 GitHub 的 `osd_sig` 并刷新相关缓存。
 
 ## 仓库与 SIG 同步
 

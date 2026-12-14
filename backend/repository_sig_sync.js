@@ -5,12 +5,11 @@ const DEFAULT_PROPERTY_NAME = 'osd_sig';
 const UNTRACKED_VALUE = 'untracked';
 
 const SIG_DEFINITIONS = Object.freeze({
-    hustmirror: '镜像站运维 SIG',
+    hust_os_infra: 'HUST OS Infra SIG',
     'linux-kernel': 'Linux内核SIG',
     r2: 'R² SIG',
     hctt: 'HCTT SIG',
     pwnhustcollege: 'pwn.hust.college SIG',
-    infrastructure: '数字基础设施维护 SIG',
     llmagent: 'Agent SIG',
     openharmony: 'OpenHarmony SIG',
     rtos: 'RTOS SIG',

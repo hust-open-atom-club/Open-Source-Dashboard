@@ -8,12 +8,11 @@ INSERT INTO organizations (name) VALUES
 ON CONFLICT (name) DO NOTHING;
 
 INSERT INTO special_interest_groups (org_id, slug, name) VALUES
-((SELECT id FROM organizations WHERE name = 'hust-open-atom-club'), 'hustmirror', '镜像站运维 SIG'),
+((SELECT id FROM organizations WHERE name = 'hust-open-atom-club'), 'hust_os_infra', 'HUST OS Infra SIG'),
 ((SELECT id FROM organizations WHERE name = 'hust-open-atom-club'), 'linux-kernel', 'Linux内核SIG'),
 ((SELECT id FROM organizations WHERE name = 'hust-open-atom-club'), 'r2', 'R² SIG'),
 ((SELECT id FROM organizations WHERE name = 'hust-open-atom-club'), 'hctt', 'HCTT SIG'),
 ((SELECT id FROM organizations WHERE name = 'hust-open-atom-club'), 'pwnhustcollege', 'pwn.hust.college SIG'),
-((SELECT id FROM organizations WHERE name = 'hust-open-atom-club'), 'infrastructure', '数字基础设施维护 SIG'),
 ((SELECT id FROM organizations WHERE name = 'hust-open-atom-club'), 'llmagent', 'Agent SIG'),
 ((SELECT id FROM organizations WHERE name = 'hust-open-atom-club'), 'openharmony', 'OpenHarmony SIG'),
 ((SELECT id FROM organizations WHERE name = 'hust-open-atom-club'), 'rtos', 'RTOS SIG')

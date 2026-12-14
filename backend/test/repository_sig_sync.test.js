@@ -97,6 +97,15 @@ test('assignment normalization accepts rtos and rejects the retired rtthread val
     ], 'osd_sig'), /unsupported osd_sig value: rtthread/);
 });
 
+test('assignment normalization accepts the combined infrastructure SIG and rejects its retired values', () => {
+    const [assignment] = normalizeAssignments([propertyRow('example', 'hust_os_infra', 200)], 'osd_sig');
+    assert.equal(assignment.sigSlug, 'hust_os_infra');
+    for (const slug of ['hustmirror', 'infrastructure']) {
+        assert.throws(() => normalizeAssignments([propertyRow('example', slug, 200)], 'osd_sig'),
+            /unsupported osd_sig value/);
+    }
+});
+
 test('assignment normalization rejects duplicate repository rows ignoring case', () => {
     assert.throws(
         () => normalizeAssignments([
