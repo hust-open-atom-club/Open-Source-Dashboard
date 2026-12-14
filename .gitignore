@@ -3,3 +3,10 @@ node_modules/
 exports/
 repos/
 *.log
+.DS_Store
+*.key
+*.pem
+*.csr
+*.crt
+*.p12
+*.pfx
