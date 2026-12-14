@@ -9,7 +9,7 @@
 
 # 指定构建用的 Node.js 版本
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "26"
 
 # 路由规则：顺序很重要，从上到下匹配
 # 第一条：API 反向代理（必须放最前面，优先级最高）
