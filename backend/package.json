@@ -25,7 +25,7 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "exceljs": "^4.4.0",
-    "express": "^4.22.2",
+    "express": "^5.3.0",
     "json2csv": "^6.0.0-alpha.2",
     "node-cron": "^4.6.0",
     "pdfkit": "^0.17.2",
