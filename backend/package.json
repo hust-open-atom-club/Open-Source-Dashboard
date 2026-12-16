@@ -21,15 +21,15 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "axios": "^1.20.0",
-    "cors": "^2.8.5",
+    "axios": "^1.22.0",
+    "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "exceljs": "^4.4.0",
     "express": "^5.3.0",
     "json2csv": "^6.0.0-alpha.2",
     "node-cron": "^4.6.0",
-    "pdfkit": "^0.17.2",
-    "pg": "^8.11.5",
+    "pdfkit": "^0.21.0",
+    "pg": "^8.23.1",
     "redis": "^4.6.13"
   },
   "overrides": {
