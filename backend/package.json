@@ -30,7 +30,7 @@
     "node-cron": "^4.6.0",
     "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
-    "redis": "^4.6.13"
+    "redis": "^6.4.0"
   },
   "overrides": {
     "exceljs": {
